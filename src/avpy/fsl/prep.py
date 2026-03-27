@@ -1,3 +1,13 @@
+"""
+FSL-based Nipype workflow for optic nerve segmentation preprocessing.
+
+Defines a Nipype workflow that applies FSL ``MathsCommand`` thresholding and
+``MultiImageMaths`` addition to produce the combined per-hemisphere nerve masks
+(``on_r.nii.gz``, ``on_l.nii.gz``) from raw manual segmentation files.  This
+module is provided as a legacy reference; the pure-Python implementation in
+``_01a_segmentation_prep.py`` is preferred for new analyses.
+"""
+
 import os
 import argparse
 from nipype.interfaces.fsl.maths import MathsCommand, MultiImageMaths
@@ -8,7 +18,31 @@ import nipype.interfaces.utility as util  # utility
 
 
 def run():
-    
+    """Build and execute the FSL segmentation preprocessing Nipype workflow.
+
+    Parses command-line arguments (``--study_path``, ``--subject_list``),
+    sets up a Nipype ``DataGrabber`` to locate the raw segmentation files,
+    creates individual ``MathsCommand`` nodes for threshold-based extraction
+    of each nerve segment (OT, OC, iOrb, iCan, iCran) for both hemispheres,
+    combines them with ``MultiImageMaths``, and saves the results via
+    ``DataSink``.
+
+    Expected inputs (per subject):
+        - ``otr.nii.gz`` / ``otl.nii.gz`` – optic tract right/left
+        - ``onc.nii.gz`` – optic chiasm (values 8=right, 9=left)
+        - ``onr.nii.gz`` / ``onl.nii.gz`` – optic nerve right/left
+
+    Outputs written to ``<study_path>/proc/<subject>/``:
+        - ``ot_r.nii.gz``, ``ot_l.nii.gz``
+        - ``oc_r.nii.gz``, ``oc_l.nii.gz``
+        - ``oninor_r.nii.gz``, ``oninor_l.nii.gz``
+        - ``oninca_r.nii.gz``, ``oninca_l.nii.gz``
+        - ``onincr_r.nii.gz``, ``onincr_l.nii.gz``
+        - ``on_r.nii.gz``, ``on_l.nii.gz`` (combined masks)
+
+    Returns:
+        None
+    """
     parser = argparse.ArgumentParser(description='Preprocess the data')
     parser.add_argument('--study_path', 
                         type=str, 

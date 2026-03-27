@@ -1,3 +1,12 @@
+"""
+FSL-based Nipype workflow for computing optic nerve segment volumes.
+
+Defines a Nipype workflow that uses FSL ``ImageStats`` to count voxels and
+compute volumes (mm³) for each nerve segment mask, and collects results into
+a CSV file.  This module is provided as a legacy reference; the pure-Python
+implementation in ``_02_basics.py`` is preferred for new analyses.
+"""
+
 import os
 from nipype.interfaces.fsl import ImageStats
 from nipype import Node, Workflow
@@ -28,12 +37,39 @@ with open(outFile, 'w') as f:
 
 # Define the processing nodes
 def compute_volume(file_path):
+    """Compute the number of non-zero voxels and volume of a NIfTI mask.
+
+    Runs FSL ``ImageStats`` with the ``-V`` flag, which returns the count of
+    non-zero voxels and the corresponding volume in mm³.
+
+    Args:
+        file_path (str): Absolute path to a binary NIfTI mask file.
+
+    Returns:
+        tuple[int, float]: ``(num_voxels, volume_mm3)`` where ``num_voxels``
+            is the count of non-zero voxels and ``volume_mm3`` is their total
+            volume in cubic millimetres.
+    """
     stats = ImageStats(in_file=file_path, op_string='-V')
     result = stats.run()
     num_voxels, volume = result.outputs.out_stat
     return num_voxels, volume
 
 def process_subject(subject_id, files):
+    """Extract volume statistics for all nerve-segment files of one subject.
+
+    Filters ``files`` for those belonging to the five nerve segments
+    (``ot``, ``oc``, ``onincr``, ``oninca``, ``oninor``), calls
+    :func:`compute_volume` on each, and collects the results.
+
+    Args:
+        subject_id (str): Subject identifier.
+        files (list[str]): List of absolute file paths for this subject.
+
+    Returns:
+        list[list]: Each inner list contains
+            ``[subject_id, nerve_segment, side, num_voxels, volume_mm3]``.
+    """
     results = []
     for file_path in files:
         if any(seg in file_path for seg in ['ot', 'oc', 'onincr', 'oninca', 'oninor']):
@@ -48,6 +84,19 @@ workflow = Workflow(name='aVP_basics_workflow', base_dir='/path/to/workflow_dir'
 
 # Define the processing function
 def process_and_save(subject_id, files):
+    """Process one subject and append the results to the output CSV.
+
+    Calls :func:`process_subject` and appends the resulting rows to the
+    global ``outFile`` CSV without writing a header (header is written once
+    at module level).
+
+    Args:
+        subject_id (str): Subject identifier passed to :func:`process_subject`.
+        files (list[str]): File paths passed to :func:`process_subject`.
+
+    Returns:
+        None
+    """
     results = process_subject(subject_id, files)
     df = pd.DataFrame(results, columns=["Subject", "NerveSegment", "Side", "NumberVoxels", "Volume"])
     df.to_csv(outFile, mode='a', header=False, index=False)

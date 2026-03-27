@@ -1,3 +1,11 @@
+"""
+Visualization utilities for the aVP-Toolbox.
+
+Provides functions to plot optic nerve cross-sectional maps overlaid on the
+aVP-24 atlas, as well as bar and line-plot summaries of segment-level
+statistics from both t-test and linear-model analyses.
+"""
+
 import os.path as op
 import numpy as np
 import nibabel as ni
@@ -20,15 +28,45 @@ segments = [
 ]
 
 
-def plot_nerve(nerve_map, 
+def plot_nerve(nerve_map,
                threshold,
-               comparison='equal', 
+               comparison='equal',
                colormap=pl.cm.magma,
                title="Nerve Map",
                vlim=None,
                figsize=(10, 16)
                ):
-    
+    """Plot an optic nerve map overlaid on the aVP-24 atlas background.
+
+    Loads the aVP-24 probability atlas as a grayscale background, then
+    overlays ``nerve_map`` masked according to ``threshold`` and
+    ``comparison``. Anatomical segment boundaries (iOrb, iCan, iCran, OC, OT)
+    are drawn as dashed white lines with labels. Axes are scaled to millimetre
+    units using the atlas voxel size.
+
+    Args:
+        nerve_map (np.ndarray): 3-D array with the same spatial dimensions as
+            the atlas containing the values to display (e.g. statistical
+            coefficients or p-values).
+        threshold (float): Threshold value used together with ``comparison``
+            to build the overlay mask.
+        comparison (str): Masking rule applied to ``nerve_map`` relative to
+            ``threshold``. One of ``'equal'``, ``'greater'``, or ``'less'``.
+            Voxels for which the condition is ``True`` are *hidden* (masked
+            out). Defaults to ``'equal'``.
+        colormap (matplotlib.colors.Colormap): Colormap for the overlay.
+            Defaults to ``pl.cm.magma``.
+        title (str): Figure title. Defaults to ``"Nerve Map"``.
+        vlim (tuple[float, float] | None): ``(vmin, vmax)`` colour limits. If
+            ``None`` the limits are set symmetrically around the absolute
+            maximum value in ``nerve_map``. Defaults to ``None``.
+        figsize (tuple[int, int]): Width × height in inches for the figure.
+            Defaults to ``(10, 16)``.
+
+    Returns:
+        tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: The figure and
+            axes objects of the generated plot.
+    """
     background_image = ni.load(op.join(atlas_dir, atlas_name))
     background_data = background_image.get_fdata()[:, ::-1, :]
     resolution = background_image.header['pixdim'][1]

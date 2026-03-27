@@ -39,8 +39,22 @@ NAME = "prep"
 #filelogger.setFormatter(formatter)
 
 def _00_sanity_check(path='/.', debug=False):
-    # Check if all affine between subjects are consistent
-    
+    """Check affine consistency across all subjects and write a CSV report.
+
+    Iterates over every NIfTI file found in ``data/orig/<subject>/``, collects
+    the affine matrix parameters (origin, resolution, dimensions) for each
+    file, compares them against the first subject's affine, and logs warnings
+    when mismatches are found. Results are written to
+    ``<path>/affine_sanity_check.csv``.
+
+    Args:
+        path (str): Root study directory. Defaults to ``'/.'``.
+        debug (bool): When ``True`` sets the logger to DEBUG level and
+            triggers additional per-file logging. Defaults to ``False``.
+
+    Returns:
+        None
+    """
     if debug:
         logger.setLevel(level=logging.DEBUG) 
     

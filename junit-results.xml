@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="9.630" timestamp="2026-03-27T10:17:42.118478" hostname="robbis-laptop"><testcase classname="" name="src.tests.test_avpy_pipeline" time="0.000"><error message="collection failure">../../miniconda3/envs/neuropy/lib/python3.11/site-packages/_pytest/python.py:617: in _importtestmodule
+    mod = import_path(self.path, mode=importmode, root=self.config.rootpath)
+../../miniconda3/envs/neuropy/lib/python3.11/site-packages/_pytest/pathlib.py:567: in import_path
+    importlib.import_module(module_name)
+../../miniconda3/envs/neuropy/lib/python3.11/importlib/__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+&lt;frozen importlib._bootstrap&gt;:1204: in _gcd_import
+    ???
+&lt;frozen importlib._bootstrap&gt;:1176: in _find_and_load
+    ???
+&lt;frozen importlib._bootstrap&gt;:1147: in _find_and_load_unlocked
+    ???
+&lt;frozen importlib._bootstrap&gt;:690: in _load_unlocked
+    ???
+../../miniconda3/envs/neuropy/lib/python3.11/site-packages/_pytest/assertion/rewrite.py:186: in exec_module
+    exec(co, module.__dict__)
+src/tests/test_avpy_pipeline.py:22: in &lt;module&gt;
+    import avpy.main as avpy_main
+src/avpy/main.py:9: in &lt;module&gt;
+    from avpy import _01_prep, _01a_segmentation_prep, _01b_affine_prep, _02_basics, _03a_normalize, \
+src/avpy/_06_stats.py:35: in &lt;module&gt;
+    from avpy.viz import plot_segment_statistics, plot_segment_statistics_lm, plot_nerve_maps_with_stats
+E     File "/home/robbis/git/aVP-toolbox/src/tests/../avpy/viz.py", line 220
+E       title = f'{feature.capitalize()} - {param_name}\nUncorrected (p&lt;0.05)
+E               ^
+E   SyntaxError: unterminated string literal (detected at line 220)</error></testcase></testsuite></testsuites>

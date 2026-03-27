@@ -1,3 +1,14 @@
+"""
+FSL-based Nipype workflow for isotropic resampling of linearized nerve images.
+
+Defines per-image processing steps that replicate the original
+``aVP_resample.sh`` bash script using FSL tools via Nipype: setting form
+codes, manipulating the NIfTI header, applying ``flirt -applyisoxfm 0.6``,
+and fixing the sform/qform.  This module is provided as a legacy reference;
+the pure-Python implementation in ``_03b_resample.py`` is preferred for new
+analyses.
+"""
+
 import os
 from nipype.interfaces.fsl import MathsCommand, FLIRT, ImageMaths, ImageStats, ImageResample
 from nipype import Node, Workflow
@@ -26,6 +37,27 @@ workflow = Workflow(name='aVP_resample_workflow', base_dir='/path/to/workflow_di
 
 # Define the processing nodes
 def process_image(file_path):
+    """Resample a single linearized NIfTI image to isotropic 0.6 mm resolution.
+
+    Replicates the original ``aVP_resample.sh`` pipeline for one file:
+
+    1. Multiplies the image by 1 to create a working copy (``<nn>2.nii.gz``).
+    2. Sets qform and sform codes to 1.
+    3. Reads the header and adjusts the y-axis voxel size.
+    4. Applies ``flirt -applyisoxfm 0.6`` with nearest-neighbour
+       interpolation.
+    5. Copies the resampled image to ``<nn>_iso06.nii.gz``.
+    6. Sets the sform and qform to the standard aVP field-of-view transform.
+    7. Removes intermediate files.
+
+    Args:
+        file_path (str): Absolute path to the input NIfTI file
+            (``<nn>.nii.gz``).
+
+    Returns:
+        str: Absolute path to the resampled output file
+            (``<nn>_iso06.nii.gz``).
+    """
     nn = os.path.basename(file_path).replace('.nii.gz', '')
     mm = os.path.dirname(file_path)
 

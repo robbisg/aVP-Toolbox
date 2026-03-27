@@ -47,6 +47,39 @@ logger = logging.getLogger(__name__)
 NAME = "normalize"
 
 def main(path="./", debug=False):
+    """Straighten, linearize, and normalize optic nerve segments.
+
+    For each subject and hemisphere:
+
+    1. Loads ``on_<side>.nii.gz`` from ``data/proc/<subject>/``.
+    2. Iterates over axial slices (y-axis) from orbital to cranial,
+       computes region centroids, and shifts each slice to the image centre
+       (straightening).
+    3. Builds a 10× upsampled *linearized* volume by inserting interpolated
+       slices proportional to the 3-D distance between consecutive centroids.
+    4. Fills single-voxel holes in the linearized volume.
+    5. Resamples the linearized volume to a fixed length of
+       ``104 × 10 + 1`` slices (*normalized* volume), preserving the
+       overall nerve length.
+    6. Saves both volumes to ``data/proc/<subject>/``:
+       - ``on<side>_linearize_4bc.nii.gz``
+       - ``on<side>_normalized_4bc.nii.gz``
+    7. Appends per-slice morphometry (area, eccentricity, major/minor axes,
+       centroid displacements, distances) to a combined Excel file
+       ``results/CSA_slice.xlsx``.
+    8. Writes subject-level totals to ``results/CSA_total_orig.xlsx``.
+
+    Args:
+        path (str): Root study directory. Defaults to ``'./'``.
+        debug (bool): When ``True`` enables DEBUG logging and saves
+            intermediate stacked images for visual inspection. Note that the
+            ``debug`` flag is internally overridden to ``False`` after the
+            logger level is set—enable via the ``debug`` parameter only.
+            Defaults to ``False``.
+
+    Returns:
+        None
+    """
     # Get current working directory
     StudyPath = path
     
