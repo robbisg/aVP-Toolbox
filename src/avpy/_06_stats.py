@@ -90,6 +90,53 @@ def load_data(path, covariate_df):
 
 
 
+def average_sides(dataframe, side_l='l', side_r='r', side_both='both'):
+    """
+    Build the 'both' side by averaging left and right data.
+
+    Rows are matched on (subject, image_type, current_slice_yz): left and right
+    images are resampled onto the same isotropic grid with the same target affine
+    (see _03b_resample.py), so equal current_slice_yz values correspond to the same
+    anatomical position on each side. Numeric columns (e.g. area, eccent) are
+    averaged; non-numeric columns (e.g. segment_name) are taken from the left side,
+    since they identify anatomy shared between the matched left/right rows.
+
+    Args:
+        dataframe (pd.DataFrame): Combined dataframe with a 'side' column
+        side_l (str): Value identifying the left side
+        side_r (str): Value identifying the right side
+        side_both (str): Value to assign to the averaged rows
+
+    Returns:
+        pd.DataFrame: Original dataframe with additional rows for side=side_both
+    """
+    id_cols = ['subject', 'image_type', 'current_slice_yz']
+
+    df_l = dataframe[dataframe['side'] == side_l].drop(columns='side')
+    df_r = dataframe[dataframe['side'] == side_r].drop(columns='side')
+
+    merged = pd.merge(df_l, df_r, on=id_cols, suffixes=('_l', '_r'))
+
+    if len(merged) == 0:
+        logger.warning(f"No matching '{side_l}'/'{side_r}' rows found to compute '{side_both}' side.")
+        return dataframe
+
+    both = merged[id_cols].copy()
+    both['side'] = side_both
+
+    other_cols = [c for c in df_l.columns if c not in id_cols]
+    for col in other_cols:
+        col_l, col_r = merged[f'{col}_l'], merged[f'{col}_r']
+        if pd.api.types.is_numeric_dtype(col_l):
+            both[col] = (col_l + col_r) / 2
+        else:
+            both[col] = col_l
+
+    logger.info(f"Computed '{side_both}' side by averaging {len(both)} matched '{side_l}'/'{side_r}' rows.")
+
+    return pd.concat([dataframe, both], ignore_index=True)
+
+
 def calculate_segment_statistics(full_dataframe, dataset_a, dataset_b, features, sides, image_type='normalized'):
     """
     Calculate statistical tests for each anatomical segment.
@@ -455,7 +502,10 @@ def main(path="./", debug=False, use_linear_model=True,
         
         covariate_df = load_covariates(path, covariate_file)
         full_dataframe = load_data(path, covariate_df)
-        
+
+        if 'both' in sides:
+            full_dataframe = average_sides(full_dataframe)
+
         result_path = op.join(path, f"stats-{covariate_file[:-5] if covariate_file else 'participants'}")
         os.makedirs(result_path, exist_ok=True)
         

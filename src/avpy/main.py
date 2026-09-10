@@ -120,7 +120,7 @@ def main():
     )
     # Add argument from stats function
     parser.add_argument("--features", type=str, nargs='+', default=['area'], help="Features to analyze (e.g. area, eccentricity).")
-    parser.add_argument("--sides", type=str, nargs='+', choices=['r', 'l', 'both'], default='both', help="Side to analyze (r, l, or both).")
+    parser.add_argument("--sides", type=str, nargs='+', choices=['r', 'l', 'both'], default=['both'], help="Side to analyze (r, l, or both).")
     parser.add_argument("--use-lm", action="store_true", default=True)
     parser.add_argument("--covariate_file", type=str,
                         default="participants.xlsx", 
