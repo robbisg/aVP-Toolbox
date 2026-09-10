@@ -90,9 +90,9 @@ def load_data(path, covariate_df):
 
 
 
-def average_sides(dataframe, side_l='l', side_r='r', side_both='both'):
+def average_sides(dataframe, side_l='l', side_r='r', side_average='average'):
     """
-    Build the 'both' side by averaging left and right data.
+    Build the 'average' side by averaging left and right data.
 
     Rows are matched on (subject, image_type, current_slice_yz): left and right
     images are resampled onto the same isotropic grid with the same target affine
@@ -105,10 +105,10 @@ def average_sides(dataframe, side_l='l', side_r='r', side_both='both'):
         dataframe (pd.DataFrame): Combined dataframe with a 'side' column
         side_l (str): Value identifying the left side
         side_r (str): Value identifying the right side
-        side_both (str): Value to assign to the averaged rows
+        side_average (str): Value to assign to the averaged rows
 
     Returns:
-        pd.DataFrame: Original dataframe with additional rows for side=side_both
+        pd.DataFrame: Original dataframe with additional rows for side=side_average
     """
     id_cols = ['subject', 'image_type', 'current_slice_yz']
 
@@ -118,11 +118,11 @@ def average_sides(dataframe, side_l='l', side_r='r', side_both='both'):
     merged = pd.merge(df_l, df_r, on=id_cols, suffixes=('_l', '_r'))
 
     if len(merged) == 0:
-        logger.warning(f"No matching '{side_l}'/'{side_r}' rows found to compute '{side_both}' side.")
+        logger.warning(f"No matching '{side_l}'/'{side_r}' rows found to compute '{side_average}' side.")
         return dataframe
 
     both = merged[id_cols].copy()
-    both['side'] = side_both
+    both['side'] = side_average
 
     other_cols = [c for c in df_l.columns if c not in id_cols]
     for col in other_cols:
@@ -132,7 +132,7 @@ def average_sides(dataframe, side_l='l', side_r='r', side_both='both'):
         else:
             both[col] = col_l
 
-    logger.info(f"Computed '{side_both}' side by averaging {len(both)} matched '{side_l}'/'{side_r}' rows.")
+    logger.info(f"Computed '{side_average}' side by averaging {len(both)} matched '{side_l}'/'{side_r}' rows.")
 
     return pd.concat([dataframe, both], ignore_index=True)
 
@@ -503,7 +503,7 @@ def main(path="./", debug=False, use_linear_model=True,
         covariate_df = load_covariates(path, covariate_file)
         full_dataframe = load_data(path, covariate_df)
 
-        if 'both' in sides:
+        if 'average' in sides:
             full_dataframe = average_sides(full_dataframe)
 
         result_path = op.join(path, f"stats-{covariate_file[:-5] if covariate_file else 'participants'}")
