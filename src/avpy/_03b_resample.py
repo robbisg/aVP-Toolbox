@@ -27,6 +27,45 @@ logger = logging.getLogger(__name__)
 
 NAME = "resample"
 
+
+def resample_to_iso(img, target_shape=None):
+    """Resample an image to isotropic VOXEL_SIZE_MM with nearest neighbour.
+
+    Shared with _03d so that additional images follow the exact same geometry.
+    """
+    # Set qform and sform codes to 1 (NIFTI_XFORM_SCANNER_ANAT)
+    header = img.header.copy()
+    header['qform_code'] = 1
+    header['sform_code'] = 1
+
+    # Create a new image with modified header
+    modified_img = nib.Nifti1Image(img.get_fdata(), img.affine, header)
+
+    # Resample to isotropic resolution (replaces flirt -applyisoxfm 0.6)
+    resampling = np.array([VOXEL_SIZE_MM, VOXEL_SIZE_MM, VOXEL_SIZE_MM, 1]) * np.sign(np.diag(img.affine))
+
+    target_affine = np.diag(resampling)
+    target_affine[0, 3] = img.affine[0, 3]
+    target_affine[1, 3] = img.affine[1, 3]
+    target_affine[2, 3] = img.affine[2, 3]
+
+    # Use nearest neighbor interpolation for discrete data
+    resampled_img = resample_img(
+        modified_img,
+        target_shape=target_shape,
+        target_affine=target_affine,
+        interpolation='nearest',
+        force_resample=False
+    )
+
+    # Set the sform and qform properly
+    final_img = nib.Nifti1Image(resampled_img.get_fdata(), target_affine)
+    final_img.header['qform_code'] = 1
+    final_img.header['sform_code'] = 1
+
+    return final_img
+
+
 def process_images(study_path, base_image, debug=True):
     """Process images for all subjects and hemispheres."""
     im_path = os.path.join(study_path, "data", "proc")
@@ -54,48 +93,21 @@ def process_images(study_path, base_image, debug=True):
             
             # Load the input image
             img = nib.load(input_file)
-            
-            # Set qform and sform codes to 1 (NIFTI_XFORM_SCANNER_ANAT)
-            header = img.header.copy()
-            header['qform_code'] = 1
-            header['sform_code'] = 1
-                        
-            # Create a new image with modified header
-            modified_img = nib.Nifti1Image(img.get_fdata(), img.affine, header)
-            
-            # Resample to isotropic resolution (replaces flirt -applyisoxfm 0.6)
-            resampling = np.array([VOXEL_SIZE_MM, VOXEL_SIZE_MM, VOXEL_SIZE_MM, 1]) * np.sign(np.diag(img.affine))
-            
-            target_affine = np.diag(resampling)
-            target_affine[0, 3] = img.affine[0, 3]
-            target_affine[1, 3] = img.affine[1, 3]
-            target_affine[2, 3] = img.affine[2, 3]
-            
-            # Use nearest neighbor interpolation for discrete data
+
             if 'normalized' in base_image:
                 target_shape = NORM_TARGET_SHAPE
             else:
                 target_shape = None
-            
-            resampled_img = resample_img(
-                modified_img,
-                target_shape=target_shape,
-                target_affine=target_affine,
-                interpolation='nearest',
-                force_resample=False
-            )
-            
+
+            final_img = resample_to_iso(img, target_shape=target_shape)
+            resampled_img = final_img
+
             if debug:
                 if ss == 'r':
-                    normalized_r.append(resampled_img.get_fdata())
+                    normalized_r.append(final_img.get_fdata())
                 else:
-                    normalized_l.append(resampled_img.get_fdata())
-            
-            # Set the sform and qform properly
-            final_img = nib.Nifti1Image(resampled_img.get_fdata(), target_affine)
-            final_img.header['qform_code'] = 1
-            final_img.header['sform_code'] = 1
-            
+                    normalized_l.append(final_img.get_fdata())
+
             # Save the resampled image
             nib.save(final_img, output_file)
             logger.debug(f"Saved: {output_file}")
