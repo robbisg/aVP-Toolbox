@@ -287,8 +287,8 @@ def main(path="./", debug=False):
                 slice_data['orig_centroid_x'] = orig_centroids[0]
                 slice_data['orig_centroid_z'] = orig_centroids[1]
                             
-                slice_data['majaxis'] = props[0].major_axis_length * x_resolution
-                slice_data['minaxis'] = props[0].minor_axis_length * z_resolution
+                slice_data['majaxis'] = props[0].axis_major_length * x_resolution
+                slice_data['minaxis'] = props[0].axis_minor_length * z_resolution
                 slice_data['area']    = area
                 slice_data['voxel_area'] = props[0].area
 
@@ -299,7 +299,7 @@ def main(path="./", debug=False):
                 
                 slice_data['average_area'] = 0
                 slice_data['partial_length'] = 0
-                slice_data['totalou _length'] = 0
+                slice_data['total_length'] = 0
                 
                 slice_data['distance'] = distance
                 slice_data['slice_gap'] = slice_gap
@@ -470,7 +470,8 @@ def main(path="./", debug=False):
     
     if not debug:
         # Remove unnecessary columns from the dataframe
-        to_be_dropped = ['distance', 'slice_gap', 'slice_gap_upsampled',
+        # (slice_gap_upsampled is kept: _03d needs it to replay the transform)
+        to_be_dropped = ['distance', 'slice_gap',
                         'length_on_upsampled', 'int_distance', 'int_upsampled_distance']
         dataframe.drop(columns=to_be_dropped, 
                        inplace=True)
