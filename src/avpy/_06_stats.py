@@ -121,20 +121,20 @@ def average_sides(dataframe, side_l='l', side_r='r', side_average='average'):
         logger.warning(f"No matching '{side_l}'/'{side_r}' rows found to compute '{side_average}' side.")
         return dataframe
 
-    both = merged[id_cols].copy()
-    both['side'] = side_average
+    average_df = merged[id_cols].copy()
+    average_df['side'] = side_average
 
     other_cols = [c for c in df_l.columns if c not in id_cols]
     for col in other_cols:
         col_l, col_r = merged[f'{col}_l'], merged[f'{col}_r']
         if pd.api.types.is_numeric_dtype(col_l):
-            both[col] = (col_l + col_r) / 2
+            average_df[col] = (col_l + col_r) / 2
         else:
-            both[col] = col_l
+            average_df[col] = col_l
 
-    logger.info(f"Computed '{side_average}' side by averaging {len(both)} matched '{side_l}'/'{side_r}' rows.")
+    logger.info(f"Computed '{side_average}' side by averaging {len(average_df)} matched '{side_l}'/'{side_r}' rows.")
 
-    return pd.concat([dataframe, both], ignore_index=True)
+    return pd.concat([dataframe, average_df], ignore_index=True)
 
 
 def calculate_segment_statistics(full_dataframe, dataset_a, dataset_b, features, sides, image_type='normalized'):
