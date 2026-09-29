@@ -7,7 +7,7 @@ from pathlib import Path
 import sentry_sdk
 
 from avpy import _01_prep, _01a_segmentation_prep, _01b_affine_prep, _02_basics, _03a_normalize, \
-    _03b_resample, _03c_normalize, _05_doatlas, _04_plot, _06_stats, \
+    _03b_resample, _03c_normalize, _03d_apply_normalization, _05_doatlas, _04_plot, _06_stats, \
     _07_report
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,7 @@ STEP_MODULES = {
     'normalize': _03a_normalize,
     'resample': _03b_resample,
     'normalize_stats': _03c_normalize,
+    'apply_normalization': _03d_apply_normalization,
     'plot': _04_plot,
     'atlas': _05_doatlas,
     'stats': _06_stats,
@@ -88,7 +89,7 @@ def main():
         - 'step_name-end': Run from specified step to the end
         - 'step1-step2': Run a range of steps from step1 to step2
         
-        Available steps: prep, segmentation_prep, affine_prep, basics, normalize, resample, normalize_stats, atlas, stats"""
+        Available steps: prep, segmentation_prep, affine_prep, basics, normalize, resample, normalize_stats, apply_normalization, atlas, stats"""
         ),
     )
     parser.add_argument(
@@ -129,6 +130,11 @@ def main():
                         "Use 'feature' as placeholder for the feature name.")
     parser.add_argument("--correction", type=str, default='fdr_bh',
                        choices=['bonferroni', 'fdr_bh', 'fdr_by', 'holm', 'hommel'])
+    parser.add_argument("--extra-imgs", "--extra_imgs", dest="extra_imgs", type=str, nargs='+',
+                        default=None,
+                        help="Additional image folders in data/ (e.g. t1), with the same filenames " +
+                        "as the segmentations, to be normalized by the apply_normalization step. " +
+                        "If not given, apply_normalization is skipped.")
     options = parser.parse_args()
     
     # Convert paths to Path objects for better handling
@@ -156,6 +162,10 @@ def main():
             logger.warning("Skipping 'report' step. Run it separately if needed.")
             steps_to_run.remove('report')
                 
+        if 'apply_normalization' in steps_to_run and not options.extra_imgs:
+            logger.info("Skipping 'apply_normalization' step. Use --extra-imgs to enable it.")
+            steps_to_run.remove('apply_normalization')
+
         # Run the processing steps
         for step_name in steps_to_run:
             if step_name == 'stats':
@@ -170,6 +180,14 @@ def main():
                     correction_method=options.correction,
                     sides=options.sides,
                     debug=options.debug
+                )
+            elif step_name == 'apply_normalization':
+                start = time.time()
+                logger.info(f"Running {step_name}...")
+                STEP_MODULES[step_name].main(
+                    path=options.root_dir,
+                    extra_images=options.extra_imgs,
+                    debug=debug
                 )
             else:
                 # Standard processing steps
