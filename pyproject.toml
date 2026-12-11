@@ -27,6 +27,7 @@ dependencies = [
   "scipy",
   "matplotlib",
   "nibabel",
+  "nilearn",
   "joblib >= 0.14",
   "threadpoolctl",
   "dask[distributed]",
@@ -38,9 +39,13 @@ dependencies = [
   "seaborn",
   "sekupy",
   "pingouin",
+  "statsmodels",
   "sentry-sdk",
   "torch",
-  "pydicom"
+  "pydicom",
+  "jinja2",               # avpy._07_report HTML report templating
+  "plotly",                # avpy._07_report interactive figures
+  "tqdm",                  # avpy._00_ai progress bars
 ]
 dynamic = ["version"]
 
@@ -49,9 +54,15 @@ tests = [
   "pytest",
   "pytest-cov",
   "pooch",
-  "psutil",
   "datalad",
+  "openneuro-py >= 2022.2.0",
+  "httpx >= 0.20",
+]
+lint = [
   "ruff",
+  "black",                          # function signature formatting
+]
+docs = [
   "mkdocs",
   "mkdocs-material >= 9.0.4",
   "mkdocs-material-extensions",
@@ -60,12 +71,7 @@ tests = [
   "mkdocs-exclude",
   "mkdocstrings-python",
   "mike",
-  "jinja2",
-  "black",                          # function signature formatting
   "livereload",
-  "openneuro-py >= 2022.2.0",
-  "httpx >= 0.20",
-  "tqdm",
   "Pygments",
   "pyyaml",
 ]
@@ -76,9 +82,8 @@ avp_stats = "avpy._06_stats:main"
 avp_ai = "avpy._00_ai:main"
 
 [project.urls]
-homepage = ""
-repository = ""
-changelog = ""
+homepage = "https://github.com/robbisg/aVP-toolbox"
+repository = "https://github.com/robbisg/aVP-toolbox"
 
 [tool.hatch.version]
 source = "vcs"
