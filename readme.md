@@ -3,7 +3,9 @@
 # The aVP-Toolbox project
 
 **Current version:** v0.12, 2025
-**Maintainer:** Riccardo Navarra
+
+**Maintainer:** Roberto Guidotti (University "G. D'Annunzio")
+
 **Original Author:** Emanuele Pravatà — Neurocenter of Southern Switzerland
 emanuele.pravata@eoc.ch
 
@@ -53,7 +55,7 @@ cd aVP-toolbox
 pip install -e .
 ```
 
-This installs the `avp_all` command-line entry point.
+This installs the `avpy` command-line entry point.
 
 ## Data Layout
 
@@ -81,7 +83,7 @@ This installs the `avp_all` command-line entry point.
 ### Run the full pipeline
 
 ```bash
-avp_all --root-dir /path/to/study
+avpy --root-dir /path/to/study
 ```
 
 ### Run specific steps
@@ -102,13 +104,13 @@ Available step names: `prep`, `basics`, `normalize`, `resample`,
 
 ```bash
 # Linear model with covariates
-avp_all --root-dir /path/to/study --steps stats \
+avpy --root-dir /path/to/study --steps stats \
     --covariate_file participants.xlsx \
     --formula "area ~ group + age" \
     --correction fdr_bh
 
 # Custom formula
-avp_all --root-dir /path/to/study --steps stats \
+avpy --root-dir /path/to/study --steps stats \
     --covariate_file participants.xlsx \
     --formula "area ~ C(group) + age + age:C(group)" \
     --correction bonferroni
@@ -141,24 +143,12 @@ avp_all --root-dir /path/to/study --steps stats \
 
 For methodological details see Pravatà et al., *Sci Rep* 14, 453 (2024).
 
-## Documentation
-
-Build and serve the documentation locally:
-
-```bash
-pip install -e ".[tests]"
-mkdocs serve
-```
-
-Then open <http://127.0.0.1:8000>.
-
 ## Copyright and Credits
 
-aVP-Toolbox is a non-profit project developed at the Neurocenter of Southern Switzerland in Lugano (CH) under the direction of Emanuele Pravatà (PD, MD), in collaboration with:
+aVP-Toolbox is a non-profit project developed at the Neurocenter of Southern Switzerland in Lugano (CH) under the direction of Emanuele Pravatà (PhD., MD) and Roberto Guidotti (PhD., University of Chieti), in collaboration with:
 
 - Prof. Luca Roccatagliata and Dr. Andrea Diociasi (DISSAL, University of Genoa, IT)
 - PhD Riccardo Navarra (ITAB, University of Chieti, IT)
-- PhD Paul Summers (IEO, Milan, IT)
 
 ## Acknowledgements
 

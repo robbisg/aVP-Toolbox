@@ -78,8 +78,8 @@ docs = [
 
 [project.scripts]
 avpy = "avpy.main:main"
-avp_stats = "avpy._06_stats:main"
-avp_ai = "avpy._00_ai:main"
+avpy_stats = "avpy._06_stats:main"
+avpy_ai = "avpy._00_ai:main"
 
 [project.urls]
 homepage = "https://github.com/robbisg/aVP-toolbox"
