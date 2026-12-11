@@ -67,7 +67,33 @@ def resample_to_iso(img, target_shape=None):
 
 
 def process_images(study_path, base_image, debug=True):
-    """Process images for all subjects and hemispheres."""
+    """Resample one image type to isotropic 0.6 mm resolution for all subjects.
+
+    Iterates over all subjects listed in ``data/sbj.list`` and both
+    hemispheres (``r``, ``l``).  For each subject/side combination:
+
+    1. Loads ``data/proc/<subject>/on<side><base_image>``.
+    2. Sets qform and sform codes to 1 (scanner anatomy).
+    3. Resamples to isotropic 0.6 mm using nearest-neighbour interpolation
+       via :func:`nilearn.image.resample_img`.
+    4. For normalized images (``'normalized'`` in ``base_image``) forces the
+       output shape to ``(250, 102, 72)``.
+    5. Saves the result as ``on<side><base_image_stem>_iso06.nii.gz`` in the
+       same directory.
+
+    In debug mode the resampled volumes are collected and saved as group
+    stacks ``total_l<base_image>`` and ``total_r<base_image>``.
+
+    Args:
+        study_path (str): Root study directory.
+        base_image (str): Filename suffix (without subject/side prefix) of the
+            images to resample, e.g. ``'_linearize_4bc.nii.gz'``.
+        debug (bool): When ``True`` collects all resampled volumes and writes
+            group stacks to ``data/proc/``. Defaults to ``True``.
+
+    Returns:
+        None
+    """
     im_path = os.path.join(study_path, "data", "proc")
     anat = "on"
     
@@ -126,6 +152,20 @@ def process_images(study_path, base_image, debug=True):
 
 
 def main(path="./", debug=False):
+    """Resample linearized and normalized nerve images to isotropic 0.6 mm.
+
+    Calls :func:`process_images` twice: once for the linearized images
+    (``_linearize_4bc.nii.gz``) and once for the normalized images
+    (``_normalized_4bc.nii.gz``).
+
+    Args:
+        path (str): Root study directory. Defaults to ``'./'``.
+        debug (bool): When ``True`` enables DEBUG logging and triggers group
+            stack output inside :func:`process_images`. Defaults to ``False``.
+
+    Returns:
+        None
+    """
     # Read study path from ONcontrol.txt
     study_path = path
     

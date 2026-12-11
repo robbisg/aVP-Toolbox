@@ -1,3 +1,12 @@
+"""
+Normalization statistics module for the aVP-Toolbox.
+
+Computes per-slice and per-segment morphometric statistics (cross-sectional
+area, eccentricity, major/minor axis lengths) from the resampled isotropic
+NIfTI images produced by the resample step, and writes the results to Excel
+files in the ``results/`` directory.
+"""
+
 import os
 import numpy as np
 import nibabel as nib
@@ -10,6 +19,34 @@ logger = logging.getLogger(__name__)
 NAME = "normalize_stats"
 
 def main(path="./", debug=False):
+    """Compute morphometric statistics from resampled isotropic nerve images.
+
+    For each subject, hemisphere, and image type (``linearize``,
+    ``normalized``), loads the ``_iso06.nii.gz`` NIfTI produced by the
+    resample step and iterates over non-zero axial slices to extract:
+
+    - Cross-sectional area (mm²)
+    - Eccentricity
+    - Major and minor axis lengths (mm)
+    - Cumulative and per-segment length (mm)
+
+    Segment transitions are detected by changes in the maximum voxel label
+    value, triggering accumulation of per-segment averages.
+
+    Outputs written to ``results/``:
+
+    - ``CSA_slice_iso.xlsx`` – per-slice data for all subjects/sides/types.
+    - ``CSA_section_iso06.xlsx`` – per-segment length and area summaries.
+    - ``CSA_total_iso06.xlsx`` – total length and mean area per subject/side/type.
+
+    Args:
+        path (str): Root study directory. Defaults to ``'./'``.
+        debug (bool): When ``True`` enables DEBUG logging. Defaults to
+            ``False``.
+
+    Returns:
+        None
+    """
     # Get current working directory
     #curwd = os.getcwd()
     

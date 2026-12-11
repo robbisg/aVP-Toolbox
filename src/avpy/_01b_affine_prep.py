@@ -31,7 +31,21 @@ NAME = "affine_prep"
 
 
 def fix_affine_orientation(img):
-    """Fix affine matrix orientation and translation."""
+    """Recompute the affine translation using the image's centre of mass.
+
+    Computes the centre of mass of the non-zero voxels in ``img`` and sets the
+    translation components of the affine matrix to the corresponding world
+    coordinates, preserving the sign of each diagonal element (encoding
+    orientation).  The rotation/scaling part of the affine is left untouched.
+
+    Args:
+        img (nibabel.Nifti1Image): Input NIfTI image whose affine will be
+            corrected.
+
+    Returns:
+        np.ndarray: A ``(4, 4)`` affine matrix with updated translation
+            components.
+    """
     affine = img.affine.copy()
     
     data = img.get_fdata()
@@ -49,7 +63,20 @@ def fix_affine_orientation(img):
 
 
 def check_and_fix_sform_qform(img):
-    """Check and fix sform/qform issues in NIfTI images."""
+    """Ensure that both the sform and qform in a NIfTI header are valid.
+
+    Inspects the sform and qform codes stored in the NIfTI header.  If one
+    form code is zero (not set) while the other is non-zero, the valid form is
+    copied into the missing slot.  If both codes are zero the affine matrix is
+    used to set both forms with code 1 (scanner anatomy).
+
+    Args:
+        img (nibabel.Nifti1Image): Input NIfTI image to inspect and repair.
+
+    Returns:
+        nibabel.Nifti1Image: A new NIfTI image with the same data and affine
+            but with a corrected header.
+    """
     header = img.header
     
     # Check sform and qform codes
@@ -79,7 +106,22 @@ def check_and_fix_sform_qform(img):
 
 
 def resample_to_isotropic(img, target_resolution=VOXEL_SIZE_MM):
-    """Resample image to isotropic voxels if needed."""
+    """Resample a NIfTI image to isotropic voxel resolution.
+
+    If the current voxel size differs from ``target_resolution`` in any
+    dimension, the affine diagonal is updated to the target spacing (preserving
+    orientation sign) and :func:`nilearn.image.resample_img` is called with
+    nearest-neighbour interpolation.  If the image is already isotropic at
+    the requested resolution it is returned unchanged.
+
+    Args:
+        img (nibabel.Nifti1Image): Input NIfTI image.
+        target_resolution (float): Desired isotropic voxel size in mm.
+            Defaults to ``0.6``.
+
+    Returns:
+        nibabel.Nifti1Image: Resampled (or unchanged) NIfTI image.
+    """
     target_voxel_size = (target_resolution, target_resolution, target_resolution)
     
     if not np.allclose(img.header.get_zooms()[:3], target_voxel_size):
@@ -99,7 +141,22 @@ def resample_to_isotropic(img, target_resolution=VOXEL_SIZE_MM):
 
 
 def resample_to_target_shape(img, target_shape=ORIG_TARGET_SHAPE):
-    """Resample image to target shape if needed."""
+    """Resample a NIfTI image to a fixed spatial extent.
+
+    If the current array shape differs from ``target_shape``, the affine
+    translation is set to the standard aVP field-of-view origin
+    (x: ±76.8 mm, y: ±60.6 mm, z: ±21.0 mm, signs follow the affine
+    diagonal) and :func:`nilearn.image.resample_img` maps the data to the new
+    grid with nearest-neighbour interpolation.
+
+    Args:
+        img (nibabel.Nifti1Image): Input NIfTI image.
+        target_shape (tuple[int, int, int]): Desired output array dimensions
+            ``(x, y, z)``. Defaults to ``(256, 256, 72)``.
+
+    Returns:
+        nibabel.Nifti1Image: Resampled (or unchanged) NIfTI image.
+    """
     current_shape = img.get_fdata().shape
     
     if current_shape != target_shape:
@@ -127,7 +184,19 @@ def resample_to_target_shape(img, target_shape=ORIG_TARGET_SHAPE):
 
 
 def validate_affine_consistency(img):
-    """Validate that sform and qform are consistent."""
+    """Validate sform/qform consistency and align qform to sform if needed.
+
+    When both form codes are non-zero but the sform and qform matrices differ
+    by more than a small tolerance (1e-3), the qform is overwritten with the
+    sform values (sform takes priority for spatial consistency).
+
+    Args:
+        img (nibabel.Nifti1Image): Input NIfTI image to validate.
+
+    Returns:
+        nibabel.Nifti1Image: A new NIfTI image with a corrected header where
+            sform and qform are guaranteed to be consistent.
+    """
     header = img.header
     sform, sform_code = header.get_sform(coded=True)
     qform, qform_code = header.get_qform(coded=True)
@@ -174,7 +243,21 @@ def process_affine_transformations(img):
 
 
 def process_nifti_file(input_path, output_path):
-    """Process a single NIfTI file with affine transformations."""
+    """Load, correct, and save a single NIfTI file.
+
+    Convenience wrapper around :func:`process_affine_transformations` that
+    handles I/O: loads from ``input_path``, applies the full affine correction
+    pipeline, and saves the result to ``output_path`` (which may be the same
+    path for in-place processing).
+
+    Args:
+        input_path (str): Absolute path to the input NIfTI file.
+        output_path (str): Absolute path where the processed image will be
+            saved.
+
+    Returns:
+        nibabel.Nifti1Image: The processed NIfTI image object.
+    """
     img = nib.load(input_path)
     processed_img = process_affine_transformations(img)
     nib.save(processed_img, output_path)
@@ -183,9 +266,21 @@ def process_nifti_file(input_path, output_path):
 
 
 def main(path="./", debug=False):
-    """
-    Main function for affine preprocessing.
-    Can be used standalone to process all NIfTI files in a directory structure.
+    """Run in-place affine correction on all subjects' combined nerve images.
+
+    Reads the subject list from ``data/sbj.list``, then for each subject
+    applies :func:`process_nifti_file` to ``on_l.nii.gz`` and ``on_r.nii.gz``
+    inside ``data/proc/<subject>/``.  Files are processed in-place (overwritten
+    with the corrected version).  Missing directories or files are skipped with
+    a warning.
+
+    Args:
+        path (str): Root study directory. Defaults to ``'./'``.
+        debug (bool): When ``True`` enables DEBUG logging. Defaults to
+            ``False``.
+
+    Returns:
+        None
     """
     if debug:
         logging.basicConfig(level=logging.DEBUG)

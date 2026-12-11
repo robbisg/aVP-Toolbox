@@ -42,7 +42,24 @@ parent_dir = op.dirname(op.dirname(op.dirname(op.abspath(__file__))))
 atlas_dir = op.join(parent_dir, "atlas")
 
 def create_nerve_map(dataframe, feature):
-    
+    """Project per-slice feature values onto the aVP-24 atlas volume.
+
+    Loads the aVP-24 probability atlas, then for each atlas slice (y-axis)
+    sets voxels that meet the ``percentage_threshold`` to the corresponding
+    value from ``dataframe[feature]``.
+
+    Args:
+        dataframe (pd.DataFrame): DataFrame with one row per atlas slice,
+            indexed sequentially (0 … n_slices-1).  Must contain the column
+            specified by ``feature``.
+        feature (str): Name of the column in ``dataframe`` to map onto the
+            atlas volume.
+
+    Returns:
+        np.ndarray: 3-D array of shape ``(x, n_slices, z)`` matching the
+            atlas dimensions, where voxels above the probability threshold are
+            assigned the per-slice feature value and the rest are zero.
+    """
     background_image = ni.load(op.join(atlas_dir, ATLAS_NAME))
     atlas = background_image.get_fdata()[:, ::-1, :]
     n_slices = atlas.shape[1]
@@ -58,6 +75,20 @@ def create_nerve_map(dataframe, feature):
 
 
 def load_covariates(path, covariate_file):
+    """Load participant covariate data from an Excel file.
+
+    Reads the Excel file at ``<path>/<covariate_file>`` (or
+    ``<path>/participants.xlsx`` when ``covariate_file`` is ``None``) and
+    casts the ``subject`` column to ``str`` for consistent merging.
+
+    Args:
+        path (str): Root study directory.
+        covariate_file (str | None): Name of the Excel file relative to
+            ``path``, or ``None`` to use the default ``participants.xlsx``.
+
+    Returns:
+        pd.DataFrame: Covariate table with at least a ``'subject'`` column.
+    """
     if covariate_file is None:
         covariate_fname = op.join(path, "participants.xlsx")
     else:
@@ -70,11 +101,24 @@ def load_covariates(path, covariate_file):
 
 
 def load_data(path, covariate_df):
-    
+    """Load morphometric results and merge with covariates.
+
+    Reads ``results/CSA_slice_iso.xlsx`` and performs an inner join with
+    ``covariate_df`` on the ``'subject'`` column.  Subjects present in the
+    results but missing from the covariate table are logged as warnings.
+
+    Args:
+        path (str): Root study directory.
+        covariate_df (pd.DataFrame): Covariate table returned by
+            :func:`load_covariates`.
+
+    Returns:
+        pd.DataFrame: Merged dataframe combining per-slice morphometry with
+            participant covariates.
+    """
     results_fname = op.join(path, "results", "CSA_slice_iso.xlsx")
     logger.info(f"Loading results from: {results_fname}")
     dataframe = pd.read_excel(results_fname)
-  
     
     # Join dataframe by id
     full_dataframe = pd.merge(dataframe, covariate_df, on='subject', how='inner')
@@ -214,7 +258,46 @@ def calculate_segment_statistics(full_dataframe, dataset_a, dataset_b, features,
 def calculate_statistics_lm(full_dataframe, features, sides, kind='segment',
                             covariates=None, image_type='normalized', formula=None,
                             correction_method='fdr_bh'):
-    
+    """Fit OLS linear models and report coefficients for each feature/side/portion.
+
+    For every combination of ``feature``, ``side``, and anatomical portion
+    (segment name or slice index, depending on ``kind``), an OLS model is fit
+    using :func:`statsmodels.formula.api.ols`.  When ``kind`` is
+    ``'segment'``, slices are averaged per subject before fitting.
+
+    After fitting, multiple-comparison correction is applied across all
+    portions for each model parameter using ``correction_method``.
+
+    Args:
+        full_dataframe (pd.DataFrame): Combined morphometry + covariate data,
+            as returned by :func:`load_data`.
+        features (list[str]): Feature columns to model (e.g. ``['area']``).
+        sides (list[str]): Hemisphere identifiers to analyse (``'r'``,
+            ``'l'``).
+        kind (str): Grouping level — ``'segment'`` (anatomical segment
+            averages) or ``'slice'`` (individual slices). Defaults to
+            ``'segment'``.
+        covariates (list[str] | None): Column names to include as predictors.
+            If ``None``, defaults to an empty list (intercept-only model).
+        image_type (str): Image type to select from the dataframe
+            (``'normalized'`` or ``'linearize'``). Defaults to
+            ``'normalized'``.
+        formula (str | None): Custom Patsy formula string. Use the literal
+            ``'feature'`` as a placeholder for the feature name, e.g.
+            ``'feature ~ group + age'``.  When ``None`` an additive formula
+            of all covariates is auto-generated. Defaults to ``None``.
+        correction_method (str): Multiple-comparison correction method passed
+            to :func:`statsmodels.stats.multitest.multipletests`.  Supported
+            values: ``'bonferroni'``, ``'fdr_bh'``, ``'fdr_by'``,
+            ``'holm'``, ``'hommel'``. Defaults to ``'fdr_bh'``.
+
+    Returns:
+        pd.DataFrame: One row per (feature, side, portion) with columns for
+            model fit statistics (R², adj R²), group means, and per-parameter
+            columns ``<param>_coef``, ``<param>_se``, ``<param>_t``,
+            ``<param>_p``, ``<param>_p_corrected``, and
+            ``<param>_significant``.
+    """
     logger.info(f"Calculating {kind}-based statistics with linear models...")
     
     # This should thorow and error?
@@ -315,7 +398,28 @@ def calculate_statistics_lm(full_dataframe, features, sides, kind='segment',
 
 
 def create_statistical_nerve_maps(segment_stats_df, param_name='group[T.PTS]', stat_type='coef'):
-    
+    """Project segment-level statistical results onto the atlas nerve volume.
+
+    For each (feature, side) pair found in ``segment_stats_df``, fills atlas
+    slices belonging to each anatomical segment (defined by the ``segments``
+    module-level list) with the value in column
+    ``<param_name>_<stat_type>``.
+
+    Args:
+        segment_stats_df (pd.DataFrame): Segment-level statistics table, as
+            returned by :func:`calculate_statistics_lm` with
+            ``kind='segment'``.  Must contain columns ``'feature'``,
+            ``'side'``, ``'segment'``, and
+            ``<param_name>_<stat_type>``.
+        param_name (str): Model parameter whose results to visualize (e.g.
+            ``'group[T.PTS]'``). Defaults to ``'group[T.PTS]'``.
+        stat_type (str): Result column suffix — ``'coef'``,
+            ``'p_corrected'``, or ``'p'``. Defaults to ``'coef'``.
+
+    Returns:
+        dict[str, np.ndarray]: Mapping from ``'<feature>_<side>'`` to a 3-D
+            numpy array of atlas shape containing the projected values.
+    """
     logger.info(f"Creating nerve maps for {param_name}_{stat_type}")
     
     nerve_maps = {}
@@ -367,7 +471,27 @@ def create_statistical_nerve_maps(segment_stats_df, param_name='group[T.PTS]', s
 
 
 def create_slice_nerve_maps(slice_stats_df, param_name, stat_type='coef'):
-    
+    """Project slice-level statistical results onto the atlas nerve volume.
+
+    Similar to :func:`create_statistical_nerve_maps` but operates at the
+    individual slice level: for each row in ``slice_stats_df`` the value in
+    ``<param_name>_<stat_type>`` is placed at the atlas y-index given by the
+    ``'slice'`` column, restricted to voxels that meet the probability
+    threshold.
+
+    Args:
+        slice_stats_df (pd.DataFrame): Slice-level statistics table, as
+            returned by :func:`calculate_statistics_lm` with
+            ``kind='slice'``.  Must contain columns ``'feature'``,
+            ``'side'``, ``'slice'``, and ``<param_name>_<stat_type>``.
+        param_name (str): Model parameter to visualize (e.g. ``'age'``).
+        stat_type (str): Result column suffix — ``'coef'``,
+            ``'p_corrected'``, or ``'p'``. Defaults to ``'coef'``.
+
+    Returns:
+        dict[str, np.ndarray]: Mapping from ``'<feature>_<side>'`` to a 3-D
+            numpy array of atlas shape containing the projected values.
+    """
     nerve_maps = {}
     
     atlas_path = op.join(atlas_dir, ATLAS_NAME)
@@ -405,14 +529,56 @@ def create_slice_nerve_maps(slice_stats_df, param_name, stat_type='coef'):
     return nerve_maps
 
 
-def generate_statistics(dataframe, features, sides, results_path, 
+def generate_statistics(dataframe, features, sides, results_path,
                         covariates=None, image_type='normalized',
-                        formula=None, correction_method='fdr_bh', 
-                        kind='segment', p_value=0.05, use_linear_model=True, 
+                        formula=None, correction_method='fdr_bh',
+                        kind='segment', p_value=0.05, use_linear_model=True,
                         do_figures=True):
-    
+    """Orchestrate statistical analysis and figure generation.
 
-    
+    Dispatches to either the linear-model path
+    (:func:`calculate_statistics_lm`) or the t-test path
+    (:func:`calculate_segment_statistics`) depending on
+    ``use_linear_model``, saves the statistics table as a CSV, and
+    optionally generates nerve-map and bar-plot figures.
+
+    For the linear-model path:
+
+    - When ``kind='segment'``: calls
+      :func:`~avpy.viz.plot_segment_statistics_lm` and, if a ``'group'``
+      column is present with exactly 2 levels, also
+      :func:`~avpy.viz.plot_segment_statistics`.
+    - When ``kind='slice'``: generates corrected, uncorrected, and raw
+      coefficient nerve maps for every parameter via
+      :func:`create_slice_nerve_maps` and
+      :func:`~avpy.viz.plot_nerve_maps_with_stats`.
+
+    Args:
+        dataframe (pd.DataFrame): Merged morphometry + covariate data.
+        features (list[str]): Feature columns to analyse.
+        sides (list[str]): Hemispheres to analyse (``'r'``, ``'l'``).
+        results_path (str): Directory where CSV and figure outputs are written.
+        covariates (list[str] | None): Predictor columns for linear models.
+            Defaults to ``None``.
+        image_type (str): Image type to select (``'normalized'`` or
+            ``'linearize'``). Defaults to ``'normalized'``.
+        formula (str | None): Custom Patsy formula (``'feature'`` as
+            placeholder). Defaults to ``None``.
+        correction_method (str): Multiple-comparison correction method.
+            Defaults to ``'fdr_bh'``.
+        kind (str): Analysis level — ``'segment'`` or ``'slice'``.
+            Defaults to ``'segment'``.
+        p_value (float): Significance threshold for thresholding nerve maps.
+            Defaults to ``0.05``.
+        use_linear_model (bool): If ``True`` use OLS; if ``False`` use
+            independent-samples t-test (requires exactly 2 groups).
+            Defaults to ``True``.
+        do_figures (bool): Whether to generate and save figures. Only
+            applies to the t-test path. Defaults to ``True``.
+
+    Returns:
+        None
+    """
     # Get all parameter columns (exclude Intercept)  
     
     if use_linear_model:
@@ -490,9 +656,42 @@ def generate_statistics(dataframe, features, sides, results_path,
         
 
 def main(path="./", debug=False, use_linear_model=True,
-         features=['area'], sides=['r'], covariate_file=None, 
+         features=['area'], sides=['r'], covariate_file=None,
          formula=None, correction_method='fdr_bh'):
-    
+    """Run the full statistical analysis pipeline.
+
+    Loads covariate and morphometric data, infers predictor columns from
+    the covariate table, and calls :func:`generate_statistics` for both
+    segment-level and slice-level analyses.  Outputs are written to a
+    ``stats-<covariate_file_stem>/`` directory inside ``path``.
+
+    Args:
+        path (str): Root study directory. Defaults to ``'./'``.
+        debug (bool): When ``True`` enables DEBUG logging. Defaults to
+            ``False``.
+        use_linear_model (bool): If ``True`` fit OLS models; if ``False``
+            use independent-samples t-tests (requires exactly 2 groups in
+            the ``'group'`` column). Defaults to ``True``.
+        features (list[str]): Feature columns to analyse. Defaults to
+            ``['area']``.
+        sides (list[str]): Hemisphere identifiers to include. Defaults to
+            ``['r']``.
+        covariate_file (str | None): Excel filename (relative to ``path``)
+            containing participant data. Defaults to ``None`` (uses
+            ``participants.xlsx``).
+        formula (str | None): Custom Patsy formula with ``'feature'`` as a
+            placeholder for the dependent variable. Defaults to ``None``.
+        correction_method (str): Multiple-comparison correction method.
+            One of ``'bonferroni'``, ``'fdr_bh'``, ``'fdr_by'``,
+            ``'holm'``, ``'hommel'``. Defaults to ``'fdr_bh'``.
+
+    Returns:
+        None
+
+    Raises:
+        Exception: Re-raises any exception encountered during analysis after
+            logging the error message.
+    """
     if debug:
         logging.basicConfig(level=logging.DEBUG)
         

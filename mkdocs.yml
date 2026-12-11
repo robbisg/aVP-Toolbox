@@ -1,0 +1,82 @@
+site_name: aVP-Toolbox
+site_description: Morphometric MRI analysis of the anterior visual pathway
+site_author: Emanuele Pravatà, Riccardo Navarra, Roberto Guidotti
+repo_url: https://github.com/yourusername/aVP-toolbox
+repo_name: aVP-toolbox
+
+theme:
+  name: material
+  logo: aVP_Toolbox-logo.png
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - toc.integrate
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Pipeline:
+      - Overview: pipeline.md
+      - Data Preparation: pipeline/prep.md
+      - Normalization: pipeline/normalize.md
+      - Statistics: pipeline/stats.md
+  - API Reference:
+      - main: api/main.md
+      - utils: api/utils.md
+      - viz: api/viz.md
+      - "Step 01 – Preparation": api/prep.md
+      - "Step 01a – Segmentation Prep": api/segmentation_prep.md
+      - "Step 01b – Affine Prep": api/affine_prep.md
+      - "Step 02 – Basics (CSA)": api/basics.md
+      - "Step 03a – Normalize": api/normalize.md
+      - "Step 03b – Resample": api/resample.md
+      - "Step 03c – Normalize Stats": api/normalize_stats.md
+      - "Step 04 – Plot": api/plot.md
+      - "Step 05 – Atlas": api/atlas.md
+      - "Step 06 – Statistics": api/stats.md
+      - "Step 07 – Report": api/report.md
+      - FSL Workflows:
+          - fsl.basics: api/fsl_basics.md
+          - fsl.prep: api/fsl_prep.md
+          - fsl.resample: api/fsl_resample.md
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+            show_submodules: false
+            members_order: source
+            heading_level: 2
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true

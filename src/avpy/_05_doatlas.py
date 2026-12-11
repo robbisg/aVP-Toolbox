@@ -135,6 +135,30 @@ def create_probability_maps(path, subjects, region_name=None, region_value=None,
 
 
 def main(path="./", debug=False):
+    """Create probability atlas maps for the whole optic nerve and each segment.
+
+    Workflow:
+
+    1. Reads subject list from ``data/sbj.list``.
+    2. Creates binary masks per region (iOrb, iCan, iCran, OC, OT) for every
+       subject and hemisphere using
+       ``on<side>_normalized_4bc_iso06.nii.gz`` as input, saving them to
+       ``data/proc/<subject>/``.
+    3. Calls :func:`create_probability_maps` to produce a whole-nerve
+       probability atlas from the binarized normalized images.
+    4. Calls :func:`create_probability_maps` for each anatomical subdivision,
+       producing both side-specific and combined ``<region>_prob*.nii.gz``
+       maps in ``templates/``.
+
+    Args:
+        path (str): Root study directory. Defaults to ``'./'``.
+        debug (bool): When ``True`` enables DEBUG logging and triggers raw
+            4-D stacks saved alongside the probability maps. Defaults to
+            ``False``.
+
+    Returns:
+        None
+    """
     # Read study path from ONcontrol.txt
     study_path = path
     

@@ -30,7 +30,24 @@ logger = logging.getLogger(__name__)
 NAME = "basics"
 
 def main(path='./', debug=False):
+    """Calculate raw volume statistics for each optic nerve segment.
 
+    Reads the processed NIfTI masks for every subject from
+    ``data/proc/<subject>/``, computes the voxel count and volume (mm³) for
+    each segment (``ot``, ``oc``, ``onincr``, ``oninca``, ``oninor``) on both
+    sides, and writes the results to ``results/CSA_raw_stats.xlsx``.
+
+    In debug mode, the affine translation and resolution components are also
+    included in the output spreadsheet.
+
+    Args:
+        path (str): Root study directory. Defaults to ``'./'``.
+        debug (bool): When ``True`` enables DEBUG logging and adds affine
+            metadata columns to the output. Defaults to ``False``.
+
+    Returns:
+        None
+    """
     study_path = path
     
     if debug:

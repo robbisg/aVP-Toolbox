@@ -1,3 +1,11 @@
+"""
+Main entry point for the aVP-Toolbox pipeline.
+
+This module provides the command-line interface and orchestrates the execution
+of the aVP-Toolbox processing steps, from preparation through statistics and
+report generation. Steps can be run individually, in ranges, or all at once.
+"""
+
 import argparse
 from textwrap import dedent
 import time
@@ -32,12 +40,20 @@ STEP_MODULES = {
 
 def parse_steps_argument(steps_arg):
     """Parse the steps argument and return the list of step names to execute.
-    
-    Supports formats:
-    - "all" - All steps
-    - "step_name" - Single step
-    - "step_name-end" - From step_name to the end
-    - "step1-step2" - Range of steps from step1 to step2
+
+    Supports the following formats:
+
+    - ``"all"`` - Run all available steps.
+    - ``"step_name"`` - Run a single named step.
+    - ``"step_name-end"`` - Run from the given step through to the last step.
+    - ``"step1-step2"`` - Run steps in the inclusive range from step1 to step2.
+
+    Args:
+        steps_arg (str): The steps specification string provided by the user.
+
+    Returns:
+        list[str]: Ordered list of step names to execute. Falls back to all
+            available steps and logs a warning when the format is unrecognised.
     """
     available_steps = list(STEP_MODULES.keys())
     
